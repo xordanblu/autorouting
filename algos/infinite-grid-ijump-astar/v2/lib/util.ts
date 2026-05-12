@@ -24,10 +24,14 @@ export const dirFromAToB = (a: Point, b: Point): { dx: number; dy: number } => {
 }
 
 export const distAlongDir = (A: Point, B: Point, dir: Direction): number => {
-  return (
-    Math.abs(A.x - B.x) * Math.abs(dir.dx) +
-    Math.abs(A.y - B.y) * Math.abs(dir.dy)
-  )
+  const dx = B.x - A.x
+  const dy = B.y - A.y
+
+  if (dir.dx !== 0 && dir.dy !== 0) {
+    return Math.min(Math.abs(dx), Math.abs(dy))
+  }
+
+  return Math.abs(dx) * Math.abs(dir.dx) + Math.abs(dy) * Math.abs(dir.dy)
 }
 
 export const nodeName = (node: Point, GRID_STEP: number = 0.1): string =>

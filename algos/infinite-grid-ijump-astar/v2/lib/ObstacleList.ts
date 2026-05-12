@@ -143,6 +143,78 @@ export class ObstacleList {
     }
   }
 
+  getDirectionCollisionInfo(
+    point: Point,
+    dir: Direction,
+    { margin = 0 }: { margin?: number } = {},
+  ): DirectionWithCollisionInfo {
+    if (dir.dx === 0 || dir.dy === 0) {
+      return this.getOrthoDirectionCollisionInfo(point, dir, { margin })
+    }
+
+    const { x, y } = point
+    let minDistance = Infinity
+    let collisionObstacle: ObstacleWithEdges | null = null
+
+    for (const obstacle of this.obstacles) {
+      const expandedDistance = this.getRayRectIntersectionDistance(
+        { x, y },
+        dir,
+        {
+          left: obstacle.left - margin,
+          right: obstacle.right + margin,
+          top: obstacle.top + margin,
+          bottom: obstacle.bottom - margin,
+        },
+      )
+
+      if (expandedDistance === null) continue
+
+      const actualDistance =
+        this.getRayRectIntersectionDistance({ x, y }, dir, obstacle) ??
+        expandedDistance
+      if (actualDistance < minDistance) {
+        minDistance = actualDistance
+        collisionObstacle = obstacle
+      }
+    }
+
+    return {
+      dx: dir.dx,
+      dy: dir.dy,
+      wallDistance: minDistance,
+      obstacle: collisionObstacle as ObstacleWithEdges,
+    }
+  }
+
+  private getRayRectIntersectionDistance(
+    point: Point,
+    dir: Direction,
+    rect: Pick<ObstacleWithEdges, "left" | "right" | "top" | "bottom">,
+  ): number | null {
+    const xDistances =
+      dir.dx > 0
+        ? [rect.left - point.x, rect.right - point.x]
+        : [point.x - rect.right, point.x - rect.left]
+    const yDistances =
+      dir.dy > 0
+        ? [rect.bottom - point.y, rect.top - point.y]
+        : [point.y - rect.top, point.y - rect.bottom]
+
+    const tEnter = Math.max(
+      Math.min(xDistances[0], xDistances[1]),
+      Math.min(yDistances[0], yDistances[1]),
+    )
+    const tExit = Math.min(
+      Math.max(xDistances[0], xDistances[1]),
+      Math.max(yDistances[0], yDistances[1]),
+    )
+
+    if (tExit <= 0 || tEnter > tExit) return null
+
+    return Math.max(tEnter, 0)
+  }
+
   getObstaclesOverlappingRegion(region: {
     minX: number
     minY: number

@@ -22,24 +22,37 @@ export const getObstaclesFromRoute = (
     const isVert = isCloseTo(start.x, end.x)
 
     if (!isHorz && !isVert) {
-      throw new Error(
-        `getObstaclesFromTrace currently only supports horizontal and vertical traces (not diagonals) Conflicting trace: ${source_trace_id}, start: (${start.x}, ${start.y}), end: (${end.x}, ${end.y})`,
+      const segmentLength = Math.sqrt(
+        (start.x - end.x) ** 2 + (start.y - end.y) ** 2,
       )
+      const steps = Math.max(1, Math.ceil(segmentLength / 0.1))
+      for (let step = 0; step < steps; step++) {
+        const t = (step + 0.5) / steps
+        obstacles.push({
+          type: "rect",
+          layers: [start.layer],
+          center: {
+            x: start.x + (end.x - start.x) * t,
+            y: start.y + (end.y - start.y) * t,
+          },
+          width: 0.1,
+          height: 0.1,
+          connectedTo: [source_trace_id],
+        })
+      }
+    } else {
+      obstacles.push({
+        type: "rect",
+        layers: [start.layer],
+        center: {
+          x: (start.x + end.x) / 2,
+          y: (start.y + end.y) / 2,
+        },
+        width: isHorz ? Math.abs(start.x - end.x) : 0.1, // TODO use route width
+        height: isVert ? Math.abs(start.y - end.y) : 0.1, // TODO use route width
+        connectedTo: [source_trace_id],
+      })
     }
-
-    const obstacle: Obstacle = {
-      type: "rect",
-      layers: [start.layer],
-      center: {
-        x: (start.x + end.x) / 2,
-        y: (start.y + end.y) / 2,
-      },
-      width: isHorz ? Math.abs(start.x - end.x) : 0.1, // TODO use route width
-      height: isVert ? Math.abs(start.y - end.y) : 0.1, // TODO use route width
-      connectedTo: [source_trace_id],
-    }
-
-    obstacles.push(obstacle)
 
     if (prev && prev.layer === start.layer && start.layer !== end.layer) {
       const via: Obstacle = {

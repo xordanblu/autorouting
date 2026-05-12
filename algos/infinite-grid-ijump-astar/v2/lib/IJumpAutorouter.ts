@@ -1,18 +1,38 @@
 import { GeneralizedAstarAutorouter } from "./GeneralizedAstar"
+import { getDistanceToOvercomeObstacle } from "./getDistanceToOvercomeObstacle"
 import type {
   Direction,
   DirectionWithCollisionInfo,
-  DirectionWithWallDistance,
   Node,
   Point,
   PointWithObstacleHit,
-  PointWithWallDistance,
 } from "./types"
-import { clamp, dirFromAToB, dist, distAlongDir } from "./util"
-import { getDistanceToOvercomeObstacle } from "./getDistanceToOvercomeObstacle"
+import { dist, distAlongDir } from "./util"
 
 export class IJumpAutorouter extends GeneralizedAstarAutorouter {
   MAX_ITERATIONS: number = 200
+
+  computeG(current: Node, neighbor: Point): number {
+    return current.g + dist(current, neighbor)
+  }
+
+  computeH(node: Point): number {
+    return dist(node, this.goalPoint!)
+  }
+
+  private getForwardDir(node: Node, goalPoint: Point): Direction {
+    if (!node.parent) {
+      return {
+        dx: Math.sign(goalPoint.x - node.x),
+        dy: Math.sign(goalPoint.y - node.y),
+      }
+    }
+
+    return {
+      dx: Math.sign(node.x - node.parent.x),
+      dy: Math.sign(node.y - node.parent.y),
+    }
+  }
 
   getNeighbors(node: Node): Array<PointWithObstacleHit> {
     const obstacles = this.obstacles!
@@ -22,12 +42,7 @@ export class IJumpAutorouter extends GeneralizedAstarAutorouter {
      * This is considered "forward" if we were to continue from the parent,
      * through the current node.
      */
-    let forwardDir: Direction
-    if (!node.parent) {
-      forwardDir = dirFromAToB(node, goalPoint)
-    } else {
-      forwardDir = dirFromAToB(node.parent, node)
-    }
+    const forwardDir = this.getForwardDir(node, goalPoint)
 
     /**
      * Get the 2-3 next directions (excluding backwards direction), and
@@ -35,9 +50,13 @@ export class IJumpAutorouter extends GeneralizedAstarAutorouter {
      */
     const travelDirs1 = [
       { dx: 0, dy: 1 },
+      { dx: 1, dy: 1 },
       { dx: 1, dy: 0 },
+      { dx: 1, dy: -1 },
       { dx: 0, dy: -1 },
+      { dx: -1, dy: -1 },
       { dx: -1, dy: 0 },
+      { dx: -1, dy: 1 },
     ]
       .filter((dir) => {
         // If we have a parent, don't go backwards towards the parent
@@ -53,7 +72,7 @@ export class IJumpAutorouter extends GeneralizedAstarAutorouter {
         return true
       })
       .map((dir) =>
-        obstacles.getOrthoDirectionCollisionInfo(node, dir, {
+        obstacles.getDirectionCollisionInfo(node, dir, {
           margin: this.OBSTACLE_MARGIN,
         }),
       )
